@@ -30,6 +30,10 @@ engine. The language models also run from the GGUF files already published,
 read as they are ([GGUF](docs/gguf.md)), on the CPU, on any GPU through Vulkan
 and on NVIDIA cards through CUDA. [Which one for my machine](#which-model-for-my-machine)
 
+Speech is a separate optional engine: **Qwen3-TTS** (Apache-2.0) runs through
+the native GGML/GGUF runtime qwentts.cpp or the `qwen-tts` Python package,
+behind `POST /v1/audio/speech` and `coli tts` ([Qwen3-TTS](docs/QWEN3_TTS.md)).
+
 ```
 $ ./coli chat
   colibri v2.2.0 · GLM-5.2 · 744B MoE · int4 · streaming CPU
@@ -789,6 +793,7 @@ well-controlled failure is worth more here than an unexplained fast number.
 | The one-step setup and the manual install, every platform | [quickstart.md](docs/quickstart.md) |
 | Setting up through an AI assistant, and the MCP server | [AI_SETUP.md](docs/AI_SETUP.md), [MCP_SERVER.md](docs/MCP_SERVER.md) |
 | The API: OpenAI, Anthropic, tools, KV slots | [api.md](docs/api.md) |
+| Speech synthesis: Qwen3-TTS, setup/API/voices/troubleshooting (complete guide) | [QWEN3_TTS.md](docs/QWEN3_TTS.md) |
 | System One and the decision models | [systemone.md](docs/systemone.md), [laya.md](docs/laya.md), [gliner_decide.md](docs/gliner_decide.md), [clef.md](docs/clef.md) |
 | GGUF files: the architectures, the two modes, what each engine does with the blocks | [gguf.md](docs/gguf.md) |
 | The models on the Qwen3.6 engine (Flint, Muse Spark Open, LFM3-VL) and Mistral-Large-4 | [qwen36.md](docs/qwen36.md), [mistral-large4.md](docs/mistral-large4.md) |

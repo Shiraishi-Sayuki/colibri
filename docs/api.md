@@ -2,9 +2,10 @@
 
 ## `coli serve`
 
-`coli serve` keeps one model process loaded and exposes a text-only
-OpenAI-compatible HTTP API. The gateway uses only the Python standard library;
-inference still runs in the same dependency-free C engine.
+`coli serve` keeps one model process loaded and exposes an OpenAI-compatible
+HTTP API. The gateway uses only the Python standard library; inference still
+runs in the dependency-free C engine. Speech is optional and has its own
+engine: `POST /v1/audio/speech` ([Qwen3-TTS](QWEN3_TTS.md)).
 
 ```bash
 cd c
@@ -22,7 +23,8 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 ```
 
 Implemented endpoints are `GET /v1/models`, `GET /v1/models/{model}`,
-`POST /v1/chat/completions`, legacy `POST /v1/completions` and
+`POST /v1/chat/completions`, legacy `POST /v1/completions`,
+`POST /v1/audio/speech` ([Qwen3-TTS](QWEN3_TTS.md)) and
 `POST /v1/systemone`, colibri's one decision API ([systemone.md](systemone.md)):
 the request and reply of TypeSafe's Jev API, scored by a language model through
 its logprob channel or answered natively by a decision model such as
@@ -128,8 +130,10 @@ copies. Tool calling depends on the active engine; see the support matrix below.
 Images and token penalties return an explicit error rather than being silently
 ignored. The OpenAI-compatible endpoints request log probabilities only from a
 glm engine (see below); on every other engine such a request is refused with a
-named error, never silently ignored. `seed` is accepted and ignored (see
-below). Audio is accepted only by Inkling checkpoints with audio support. The
+named error, never silently ignored. `seed` is accepted and ignored for chat (see
+below). Audio *input* is accepted only by Inkling checkpoints with audio support;
+audio *output* is a separate engine, Qwen3-TTS, at `/v1/audio/speech`
+([Qwen3-TTS](QWEN3_TTS.md)). The
 default bind address is localhost; set `COLI_API_KEY` before exposing the
 server beyond the machine.
 
@@ -143,9 +147,10 @@ The hosted-platform bookkeeping fields `store`, `metadata`, `service_tier`,
 `stream_options.include_obfuscation` are accepted and intentionally ignored:
 they have no local equivalent and do not affect generation. Unsupported
 result-shaping requests are refused explicitly: `best_of` values above 1, a
-non-empty `logit_bias`, and `suffix` infill. The optional `modalities` array
-accepts text output only; malformed values and requests for other output
-modalities receive a named 400 rather than silently returning text.
+non-empty `logit_bias`, and `suffix` infill. The optional `modalities` array on
+chat/completions accepts text output only; malformed values and requests for
+other output modalities receive a named 400 rather than silently returning
+text. To get speech, call `/v1/audio/speech` ([Qwen3-TTS](QWEN3_TTS.md)) instead.
 
 ### `seed`
 

@@ -41,6 +41,9 @@ vision = [   # pictures through the gateway (the towers' preprocessors)
     "numpy",
     "pillow",
 ]
+tts = [      # optional Qwen3-TTS python backend; the native runner needs no python deps
+    "qwen-tts",
+]
 
 [project.scripts]
 coli = "colibri.cli:main"

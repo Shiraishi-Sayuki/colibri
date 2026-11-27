@@ -27,6 +27,7 @@ import v4_dsml                      # vendored DeepSeek V4 DSML reference primit
 import v41_dsml                     # ...and V4.1's, whose tag names differ by a space
 import image_engine                 # the qwenimage serve protocol, PNG and request rules
 import power                        # the machine's watts and each turn's joules, when joules is installed
+import tts_engine                   # optional Qwen3-TTS: native runner or python package
 from family_registry import (FamilyConfigError, UnknownFamilyError, family_by_id,
                              display_for, family_ids, resolve_model)
 from family_registry import default_model_id as registry_default_model_id
@@ -8945,6 +8946,21 @@ class APIHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_bytes(self, status, data, content_type, request_id=None, headers=None):
+        """A binary response (TTS audio), with the same framing and CORS as JSON."""
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        if request_id:
+            self.send_header("x-request-id", request_id)
+            self.send_header("x-typesafe-request-id", request_id)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.send_cors_headers()
+        self.end_headers()
+        self.wfile.write(data)
+
     def send_cors_headers(self):
         origin = self.headers.get("Origin")
         if not origin or ("*" not in self.server.cors_origins and origin not in self.server.cors_origins):
@@ -8955,7 +8971,7 @@ class APIHandler(BaseHTTPRequestHandler):
                          "X-TypeSafe-SDK, X-TypeSafe-Runtime, X-TypeSafe-Retry-Count")
         self.send_header("Access-Control-Expose-Headers",
                          "x-request-id, x-typesafe-request-id, x-colibri-queue-wait-ms, "
-                         "x-colibri-elapsed-ms, x-colibri-engine-ms, Retry-After")
+                         "x-colibri-elapsed-ms, x-colibri-engine-ms, x-colibri-tts-backend, Retry-After")
         self.send_header("Access-Control-Max-Age", "600")
         if "*" not in self.server.cors_origins:
             self.send_header("Vary", "Origin")
@@ -9207,6 +9223,11 @@ class APIHandler(BaseHTTPRequestHandler):
                 self.log_error("request read deadline exceeded")
                 return
             path = urlsplit(self.path).path
+            # Speech has its own optional engine and its own model id (`tts-1` in
+            # OpenAI clients), so it must not be checked against the chat model.
+            if path == "/v1/audio/speech":
+                self.audio_speech(body, request_id)
+                return
             # A client written for Jev sends "jev-latest": on that route the
             # served model answers whatever name was asked for.
             if path != "/v1/systemone":
@@ -9703,6 +9724,22 @@ class APIHandler(BaseHTTPRequestHandler):
         if isinstance(engine_ms, (int, float)) and math.isfinite(engine_ms):
             headers["x-colibri-engine-ms"] = str(round(engine_ms, 1))
         self.send_json(200, reply, request_id, headers)
+
+    # ------------------------------------------------------------- speech
+    #
+    # POST /v1/audio/speech, the OpenAI shape. Qwen3-TTS is a separate optional
+    # engine: the gateway validates, hands the text to tts_engine, and returns
+    # the bytes. No chat engine, scheduler slot or KV state is involved.
+    def audio_speech(self, body, request_id):
+        try:
+            audio, fmt, which = tts_engine.synthesize(body)
+        except tts_engine.TTSError as error:
+            raise APIError(error.status, error.message, error.param, error.code,
+                           "server_error" if error.status >= 500 else "invalid_request_error") from None
+        if self.client_disconnected():
+            raise ClientCancelled()
+        self.send_bytes(200, audio, "audio/pcm" if fmt == "pcm" else "audio/wav",
+                        request_id, {"x-colibri-tts-backend": which})
 
     # ------------------------------------------------------------- images
     #

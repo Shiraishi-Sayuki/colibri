@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### New
+
+- **Optional Qwen3-TTS speech synthesis** (Apache-2.0): `POST /v1/audio/speech` on
+  `coli serve` and `coli tts "text"` speak through either the native GGML/GGUF
+  qwentts.cpp runner or the `qwen-tts` Python package. WAV/PCM16 output, named
+  400/502/503 errors, opt-in voice cloning by local reference path. The gateway
+  stays dependency-free until a TTS request arrives; no chat engine is involved.
+  See [Qwen3-TTS](docs/QWEN3_TTS.md).
+
 ## [2.2.0] - 2026-11-21
 
 ### New

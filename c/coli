@@ -7,6 +7,7 @@ Run GLM-5.2 (744B) locally on CPU with roughly 15-26 GB of RAM.
                             the engine, download, then start the chat
   coli start / status / logs  start, inspect, or read the log of what setup configured
   coli chat                 interactive chat (loads the model once)
+  coli tts "text" [--voice Ryan] [-o out.wav]  Qwen3-TTS synthesis (optional backend)
   coli serve                OpenAI-compatible HTTP API (persistent engine)
   coli run "prompt"         one-shot generation
   coli info                 model, RAM, disk, and configuration status
@@ -1421,6 +1422,28 @@ def cmd_build(a):
     target=family.build_target
     from setup_flow import gnu_make   # gmake on the BSDs, where make is BSD make
     sys.exit(subprocess.call([gnu_make() or "make","-C",HERE,target]))
+
+def cmd_tts(a):
+    """Synthesize speech with the optional Qwen3-TTS backend (native or python)."""
+    import tts_engine
+    text = " ".join(a.prompt).strip() if a.prompt else sys.stdin.read().strip()
+    body = {"input": text, "voice": a.voice, "language": a.language,
+            "instruct": a.instruct, "response_format": a.format}
+    try:
+        audio, fmt, which = tts_engine.synthesize(body)
+    except tts_engine.TTSError as error:
+        sys.exit(f"{C.yel}tts ({error.code}):{C.r} {error.message}")
+    if a.out and a.out != "-":
+        try:
+            with open(a.out, "wb") as f:
+                f.write(audio)
+        except OSError as error:
+            sys.exit(f"{C.yel}tts:{C.r} cannot write {a.out}: {error}")
+        print(f"{len(audio)} bytes of {fmt} ({which}) -> {a.out}")
+    else:
+        sys.stdout.buffer.write(audio)
+    return 0
+
 
 def cmd_info(a):
     banner("info", model=a.model)
@@ -4328,6 +4351,13 @@ def main():
                     help="minimum fractional throughput gain required to accept a candidate")
     pt.add_argument("--profile-dir",default=None,help=argparse.SUPPRESS)
     pr=sub.add_parser("run", parents=[common]);  pr.add_argument("prompt", nargs="*")
+    pt=sub.add_parser("tts", help="Qwen3-TTS synthesis through the native runner or qwen-tts")
+    pt.add_argument("prompt", nargs="*", help="text to speak (reads stdin when omitted)")
+    pt.add_argument("--out", "-o", default=None, help="WAV/PCM output path (default: stdout)")
+    pt.add_argument("--voice", default=None, help="speaker name (CustomVoice) or cloned voice")
+    pt.add_argument("--language", "--lang", default=None)
+    pt.add_argument("--instruct", default=None, help="style instruction (VoiceDesign/CustomVoice)")
+    pt.add_argument("--format", choices=("wav", "pcm"), default="wav")
     # Image models: what to draw and where to put it. Ignored by text models.
     image_flags=(("--size",dict(default=None,help="image size WxH (image models; default: the engine's)")),
                  ("--steps",dict(type=int,default=None,help="denoising steps (image models)")),
@@ -4506,7 +4536,7 @@ def main():
     a=ap.parse_args()
     handler={"build":cmd_build,"info":cmd_info,"plan":cmd_plan,"mirror":cmd_mirror,
              "doctor":cmd_doctor,"tune":cmd_tune,
-             "run":cmd_run,"chat":cmd_chat,"tui":cmd_tui,"serve":cmd_serve,"stop":cmd_stop,"bench":cmd_bench,
+             "run":cmd_run,"chat":cmd_chat,"tts":cmd_tts,"tui":cmd_tui,"serve":cmd_serve,"stop":cmd_stop,"bench":cmd_bench,
              "convert":cmd_convert,"import":cmd_import,"web":cmd_web,"ui":cmd_ui}.get(a.cmd)
     if a.cmd in ("setup","start","status","logs"):
         import setup_flow

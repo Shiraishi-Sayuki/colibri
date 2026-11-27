@@ -94,3 +94,15 @@ not copy Swiftlet or huggingface_hub source code.
 emitted by Swiftlet's `scripts/verify_container.py`. They are new Python
 implementations with stricter path, transport, credential, resume, and digest
 validation; no Swiftlet source code is copied.
+
+## Qwen3-TTS (fetched, not vendored)
+
+The optional speech backend in `c/tts_engine.py` invokes two external projects;
+neither their code nor their weights are part of this repository:
+
+- Qwen3-TTS (https://github.com/QwenLM/Qwen3-TTS), Apache-2.0, the Qwen team at
+  Alibaba Cloud. This repository's `LICENSE` contains the applicable Apache 2.0
+  text.
+- qwentts.cpp (https://github.com/ServeurpersoCom/qwentts.cpp), MIT, the native
+  GGML/GGUF runner. colibri only builds a command line and pipes text and WAV
+  through its `qwen-tts` tool; no source from that project is copied here.
